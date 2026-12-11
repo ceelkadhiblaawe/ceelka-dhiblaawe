@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="so">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ceelka Biyaha Dhiblaawe</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--blue:#087eaa;--deep:#07506d;--bg:#f3f7fa;--ink:#173042;--muted:#637887;--line:#dce7ed;--green:#13845b;--red:#b83c45}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#064c68,#078bb5);color:white;padding:22px max(20px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}.logo{font-size:30px}.brand h1{font-size:20px;margin:0}.brand small{opacity:.8}
+main{max-width:1180px;margin:24px auto;padding:0 18px}.panel,.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 4px 18px #1730420a}
+.login{max-width:430px;margin:8vh auto}.login h2{margin-top:0}.field{display:grid;gap:6px;margin:12px 0}label{font-size:13px;color:var(--muted);font-weight:650}input,select{width:100%;padding:11px 12px;border:1px solid #cbd9e1;border-radius:9px;font:inherit;background:white;color:var(--ink)}
+button,.filebtn{border:0;background:var(--blue);color:white;padding:10px 14px;border-radius:9px;font-weight:650;cursor:pointer}button.secondary{background:#e7f1f6;color:var(--deep)}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:16px 0}.toolbar input{max-width:260px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:5px}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:white}table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);font-size:13px}th{background:#edf5f8;color:#365365;position:sticky;top:0}tr:last-child td{border:0}.paid{color:var(--green);font-weight:700}.due{color:var(--red);font-weight:700}.tag{font-size:11px;padding:4px 8px;border-radius:30px;background:#edf5f8}.hidden{display:none!important}.notice{padding:12px;border-radius:10px;background:#fff7df;color:#765b14;margin:12px 0;font-size:13px}.muted{color:var(--muted)}.right{margin-left:auto}.modal{position:fixed;inset:0;background:#102a3b88;display:grid;place-items:center;padding:16px}.modal .panel{width:min(560px,100%);max-height:90vh;overflow:auto}.modalhead{display:flex;justify-content:space-between;align-items:center}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.error{color:var(--red);font-size:13px}.success{color:var(--green);font-size:13px}
+@media(max-width:760px){header{padding:17px}.brand h1{font-size:16px}.stats{grid-template-columns:repeat(2,1fr)}main{margin:15px auto}.grid2{grid-template-columns:1fr}.toolbar input{max-width:none;flex:1}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">💧</div><div><h1>CEELKA BIYAHA DHIBLAAWE</h1><small>Maamulka macaamiisha iyo lacagaha</small></div></div><button id="logout" class="secondary hidden">Ka bax</button></header>
+<main>
+<section id="login" class="panel login"><h2>Gal akoonkaaga</h2><p class="muted">Isticmaal email-ka iyo password-ka laguu sameeyay.</p>
+<div class="field"><label>Email</label><input id="email" type="email" placeholder="email@example.com"></div>
+<div class="field"><label>Password</label><input id="password" type="password" placeholder="Password"></div><button id="loginBtn">Gal</button><p id="loginMsg" class="error"></p></section>
+<section id="app" class="hidden">
+<div class="toolbar"><div><b id="roleLabel">Shaqaale</b><div class="muted" id="monthLabel"></div></div><span class="right"></span><select id="area"><option value="">Dhammaan xaafadaha</option><option>Garasbaley</option><option>Kaxda</option></select><input id="search" placeholder="Raadi magac, telefoon ama GN..."></div>
+<div class="stats">
+<div class="stat"><small>Macaamiisha</small><strong id="count">0</strong></div>
+<div class="stat"><small>Bixiyay</small><strong id="paidCount">0</strong></div>
+<div class="stat"><small>Wax lagu leeyahay</small><strong id="dueCount">0</strong></div>
+<div class="stat"><small>Wadarta deynta</small><strong id="dueTotal">$0.00</strong></div>
+</div>
+<div id="adminTools" class="toolbar hidden"><button id="addBtn">+ Macmiil cusub</button><button class="secondary" id="importBtn">Soo geli Excel</button><button class="secondary" id="exportBtn">Soo dejiso Excel</button><input type="file" id="file" accept=".xlsx,.xls,.csv" class="hidden"></div>
+<div class="notice">Xisaabinta: (Akhriska cusub − akhriska hore) × $1.50. TOTAL = lacagta bishan + RESTO hore. BIXIN ayaa laga jaraa TOTAL si loo helo hadhaaga.</div>
+<div class="tablewrap"><table><thead><tr><th>NO</th><th>Magaca macmiilka</th><th>Telefoon</th><th>GN</th><th>Akhris hore</th><th>Akhris cusub</th><th>Isticmaal</th><th>Lacagta bishan</th><th>RESTO hore</th><th>TOTAL</th><th>BIXIN</th><th>Hadhaaga</th><th>Xaalad</th><th id="actionHead" class="hidden">Ficil</th></tr></thead><tbody id="rows"><tr><td colspan="14">Xogta waa la soo rarayaa...</td></tr></tbody></table></div>
+<p id="appMsg" class="muted"></p>
+</section></main>
+<div id="modal" class="modal hidden"><div class="panel"><div class="modalhead"><h2 id="modalTitle">Macmiil</h2><button class="secondary" id="closeModal">Xir</button></div>
+<div class="grid2">
+<div class="field"><label>Xaafadda</label><select id="fArea"><option>Garasbaley</option><option>Kaxda</option></select></div>
+<div class="field"><label>Lambarka macmiilka</label><input id="fNo" type="number"></div>
+<div class="field"><label>Magaca macmiilka</label><input id="fName"></div>
+<div class="field"><label>Telefoon</label><input id="fPhone"></div>
+<div class="field"><label>GN / Lambarka saacadda</label><input id="fGn"></div>
+<div class="field"><label>Akhris hore</label><input id="fPrevious" type="number" step="any" value="0"></div>
+<div class="field"><label>Akhris cusub</label><input id="fCurrent" type="number" step="any" value="0"></div>
+<div class="field"><label>RESTO hore ($)</label><input id="fResto" type="number" step=".01" value="0"></div>
+<div class="field"><label>BIXIN ($)</label><input id="fPayment" type="number" step=".01" value="0"></div>
+<div class="field"><label>Bisha</label><input id="fMonth" type="month"></div>
+</div><p class="muted" id="calcPreview">Isticmaal: 0 | Lacagta bishan: $0.00 | TOTAL: $0.00 | Hadhaaga: $0.00</p>
+<button id="saveBtn">Kaydi</button><p id="formMsg" class="error"></p></div></div>
+<script>
+const SUPABASE_URL="YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY";
+const PRICE=1.5;
+let db=null,user=null,role="staff",customers=[],editing=null;
+const $=id=>document.getElementById(id);
+function money(n){return "$"+(Number(n)||0).toFixed(2)}
+function calc(p,c,r,b){let used=Math.max(0,(+c||0)-(+p||0)),charge=used*PRICE,total=charge+(+r||0),balance=Math.max(0,total-(+b||0));return {used,charge,total,balance}}
+function setMsg(id,msg,cls="error"){$(id).className=cls;$(id).textContent=msg}
+function currentMonth(){return new Date().toISOString().slice(0,7)}
+async function boot(){
+ if(SUPABASE_URL.startsWith("YOUR_")){setMsg("loginMsg","Website-ka wali lama xirin database-ka. Raac tilmaamaha README-ga si online looga dhigo.");return}
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data:{session}}=await db.auth.getSession(); if(session) await enter(session.user);
+}
+async function enter(u){user=u;let {data:p}=await db.from("profiles").select("role").eq("id",u.id).single();role=p?.role||"staff";
+ $("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden");
+ $("adminTools").classList.toggle("hidden",role!=="admin");$("actionHead").classList.toggle("hidden",role!=="admin");
+ $("roleLabel").textContent=role==="admin"?"Maamule (Admin)":"Shaqaale (Akhris keliya)";$("monthLabel").textContent="Bisha: "+currentMonth();await load();
+}
+async function load(){let {data,error}=await db.from("customers").select("*").order("area").order("customer_no");if(error){setMsg("appMsg",error.message);return}
+ customers=data||[];render()}
+function render(){let q=$("search").value.toLowerCase(),a=$("area").value;let list=customers.filter(x=>(!a||x.area===a)&&[x.name,x.phone,x.meter_no,String(x.customer_no)].join(" ").toLowerCase().includes(q));
+ let paid=list.filter(x=>{let c=calc(x.previous_reading,x.current_reading,x.previous_debt,x.payment);return c.balance===0&&c.total>0});
+ let due=list.filter(x=>calc(x.previous_reading,x.current_reading,x.previous_debt,x.payment).balance>0);
+ $("count").textContent=list.length;$("paidCount").textContent=paid.length;$("dueCount").textContent=due.length;$("dueTotal").textContent=money(due.reduce((s,x)=>s+calc(x.previous_reading,x.current_reading,x.previous_debt,x.payment).balance,0));
+ $("rows").innerHTML=list.map(x=>{let c=calc(x.previous_reading,x.current_reading,x.previous_debt,x.payment),status=c.balance===0?"Bixiyay":"Lagu leeyahay";return `<tr><td>${x.customer_no??""}</td><td>${esc(x.name)}</td><td>${esc(x.phone||"")}</td><td>${esc(x.meter_no||"")}</td><td>${x.previous_reading??0}</td><td>${x.current_reading??0}</td><td>${c.used}</td><td>${money(c.charge)}</td><td>${money(x.previous_debt)}</td><td><b>${money(c.total)}</b></td><td>${money(x.payment)}</td><td class="${c.balance>0?'due':'paid'}">${money(c.balance)}</td><td class="${c.balance>0?'due':'paid'}">${status}</td>${role==="admin"?`<td><button class="secondary" onclick="editCustomer('${x.id}')">Wax ka beddel</button></td>`:""}</tr>`}).join("")||'<tr><td colspan="14">Macmiil lama helin.</td></tr>'}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function openForm(x=null){editing=x?.id||null;$("modalTitle").textContent=x?"Wax ka beddel macmiil":"Macmiil cusub";$("fArea").value=x?.area||"Garasbaley";$("fNo").value=x?.customer_no??"";$("fName").value=x?.name||"";$("fPhone").value=x?.phone||"";$("fGn").value=x?.meter_no||"";$("fPrevious").value=x?.previous_reading??0;$("fCurrent").value=x?.current_reading??0;$("fResto").value=x?.previous_debt??0;$("fPayment").value=x?.payment??0;$("fMonth").value=x?.billing_month||currentMonth();$("modal").classList.remove("hidden");preview()}
+window.editCustomer=id=>openForm(customers.find(x=>x.id===id));
+function preview(){let c=calc($("fPrevious").value,$("fCurrent").value,$("fResto").value,$("fPayment").value);$("calcPreview").textContent=`Isticmaal: ${c.used} | Lacagta bishan: ${money(c.charge)} | TOTAL: ${money(c.total)} | Hadhaaga: ${money(c.balance)}`}
+async function save(){if(role!=="admin")return;let name=$("fName").value.trim();if(!name){setMsg("formMsg","Magaca macmiilka waa qasab.");return}
+ let v={area:$("fArea").value,customer_no:$("fNo").value?+ $("fNo").value:null,name,phone:$("fPhone").value.trim(),meter_no:$("fGn").value.trim(),previous_reading:+$("fPrevious").value,current_reading:+$("fCurrent").value,previous_debt:+$("fResto").value,payment:+$("fPayment").value,billing_month:$("fMonth").value};
+ let r=editing?await db.from("customers").update(v).eq("id",editing):await db.from("customers").insert(v);
+ if(r.error){setMsg("formMsg",r.error.message);return} $("modal").classList.add("hidden");await load()}
+async function importFile(file){if(role!=="admin")return;
+  let data=await file.arrayBuffer(),wb=XLSX.read(data),sheet=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
+  let area=/kaxda/i.test(file.name)?"Kaxda":"Garasbaley";
+  // Read the two latest meter readings and preserve the latest RESTO and BIXIN values.
+  let headers=Object.keys(rows[0]||{}),mk=headers.filter(h=>/^MK\d+$/i.test(h)),resto=headers.filter(h=>/^RESTO\d+$/i.test(h)),payments=headers.filter(h=>/^BIXIN\d+$/i.test(h));
+  if(!mk.length){setMsg("appMsg","Excel-ka lagama helin tiirarka MK.");return}
+  let prev=mk.length>1?mk[mk.length-2]:mk[0],curr=mk[mk.length-1],restoCol=resto[resto.length-1],paymentCol=payments[payments.length-1];
+  let num=v=>{if(v===null||v===undefined||v==="")return 0;if(typeof v==="number")return v;let s=String(v).trim().replace(/[$,\s]/g,"");if(!s||s==="-"||s==="--")return 0;return Number(s)||0};
+  let batch=rows.filter(r=>String(r["MAGACA MACMIILKA"]||"").trim()).map((r,i)=>({area,customer_no:Number(r.NO)||i+1,name:String(r["MAGACA MACMIILKA"]).trim(),phone:String(r.NUMBER||""),meter_no:String(r.GN||""),previous_reading:num(r[prev]),current_reading:num(r[curr])||num(r[prev]),previous_debt:num(restoCol?r[restoCol]:0),payment:num(paymentCol?r[paymentCol]:0),billing_month:currentMonth()}));
+  if(!batch.length){setMsg("appMsg","Excel-ka lagama helin safafka macaamiisha.");return}
+  let {error}=await db.from("customers").upsert(batch,{onConflict:"area,customer_no"});
+  if(error)setMsg("appMsg","Soo gelintu way fashilantay: "+error.message);
+  else{setMsg("appMsg",`${batch.length} macmiil oo ${area} ah ayaa la soo geliyay. Akhrisyadii hore, RESTO iyo BIXIN waa la qaaday.`, "success");await load()}}
+
+function exportExcel(){let list=customers.map(x=>{let c=calc(x.previous_reading,x.current_reading,x.previous_debt,x.payment);return {"XAFAADDA":x.area,"NO":x.customer_no,"MAGACA MACMIILKA":x.name,"NUMBER":x.phone,"GN":x.meter_no,"AKHRIS HORE":x.previous_reading,"AKHRIS CUSUB":x.current_reading,"ISTICMAAL":c.used,"ISTCML":c.charge,"RESTO":x.previous_debt,"TOTAL":c.total,"BIXIN":x.payment,"HADHAAGA":c.balance,"XAALAD":c.balance===0?"Bixiyay":"Lagu leeyahay"}});let ws=XLSX.utils.json_to_sheet(list),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Macaamiisha");XLSX.writeFile(wb,"Ceelka-Biyaha-Dhiblaawe.xlsx")}
+$("loginBtn").onclick=async()=>{let {data,error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)setMsg("loginMsg",error.message);else await enter(data.user)};
+$("logout").onclick=async()=>{await db.auth.signOut();location.reload()};$("addBtn").onclick=()=>openForm();$("closeModal").onclick=()=>$("modal").classList.add("hidden");$("saveBtn").onclick=save;$("search").oninput=render;$("area").onchange=render;$("exportBtn").onclick=exportExcel;$("importBtn").onclick=()=>$("file").click();$("file").onchange=e=>e.target.files[0]&&importFile(e.target.files[0]);
+["fPrevious","fCurrent","fResto","fPayment"].forEach(id=>$(id).oninput=preview);
+boot();
+</script></body></html>
