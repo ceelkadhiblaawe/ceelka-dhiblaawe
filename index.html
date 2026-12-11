@@ -62,7 +62,7 @@ function setMsg(id,msg,cls="error"){$(id).className=cls;$(id).textContent=msg}
 function currentMonth(){return new Date().toISOString().slice(0,7)}
 async function boot(){
  if(SUPABASE_URL.startsWith(https://elfzgrsbtjccrgtghemi.supabase.co/rest/v1/)){setMsg("loginMsg","Website-ka wali lama xirin database-ka. Raac tilmaamaha README-ga si online looga dhigo.");return}
- db=window.supabase.createClient(,sb_publishable_IDMYOH5MIgUtKoqG8N5ZEw_2gkMMhNz);
+ db=window.supabase.createClient(sb_publishable_IDMYOH5MIgUtKoqG8N5ZEw_2gkMMhNz);
  const {data:{session}}=await db.auth.getSession(); if(session) await enter(session.user);
 }
 async function enter(u){user=u;let {data:p}=await db.from("profiles").select("role").eq("id",u.id).single();role=p?.role||"staff";
