@@ -217,6 +217,7 @@ async function del(id){
 async function importXlsx(){
   const f=$("xFile").files[0],zone=$("xZone").value;
   if(!f) return msg("importMsg","Dooro fayl marka hore.");
+  if(role!=="admin") return msg("importMsg","Soo gelintu waxay u furan tahay Admin kaliya. Supabase → Table Editor → profiles → role = admin.");
   try{
     const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
     const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
@@ -228,16 +229,25 @@ async function importXlsx(){
         prev_reading:num(r[4]),curr_reading:num(r[9]),charge:parseMoney(r[10]),old_balance:parseMoney(r[11]),paid:parseMoney(r[13])});
     }
     if(!recs.length) return msg("importMsg","Faylka macmiil kuma jiro.");
-    if(!confirm(`${recs.length} macmiil ayaa la soo gelinayaa. Macaamiisha ${zone} ee hore waa la beddelayaa. Ma hubtaa?`))return;
+    const sum=(a,k)=>a.reduce((t,r)=>t+(+r[k]||0),0);
+    const fCh=sum(recs,"charge"),fOld=sum(recs,"old_balance"),fPd=sum(recs,"paid");
+    if(!confirm(`${recs.length} macmiil ayaa la soo gelinayaa. Macaamiisha ${zone} ee hore (iyo kuwa deegaan la'aanta ah) waa la beddelayaa. Ma hubtaa?`))return;
     msg("importMsg","Waa la soo gelinayaa...","ok");
-    let r=await db.from("customers").delete().eq("zone",zone);
+    const cond=`zone.eq.${zone},zone.is.null`;
+    const {count:before}=await db.from("customers").select("id",{count:"exact",head:true}).or(cond);
+    let r=await db.from("customers").delete().or(cond).select("id");
     if(r.error) return msg("importMsg","Lama tirtirin xogtii hore: "+r.error.message);
+    if((r.data||[]).length<(before||0)) return msg("importMsg",`Xogtii hore ma dhammaystirna in la tirtiro (${(r.data||[]).length}/${before}). Hubi inaad tahay Admin (Supabase → profiles → role = admin), kadibna dib u isku day.`);
     for(let i=0;i<recs.length;i+=200){
       r=await db.from("customers").insert(recs.slice(i,i+200));
-      if(r.error) return msg("importMsg","Soo gelintu way istaagtay: "+r.error.message);
+      if(r.error) return msg("importMsg",`Soo gelintu way istaagtay (${i}/${recs.length}): `+r.error.message);
     }
-    msg("importMsg",`Waa dhammaaday: ${recs.length} macmiil oo ${zone} ah ayaa la soo geliyay.`,"ok");
-    $("xFile").value="";await load();
+    await load();
+    const got=rows.filter(x=>x.zone===zone),dCh=sum(got,"charge"),dOld=sum(got,"old_balance"),dPd=sum(got,"paid");
+    const withRead=got.filter(x=>x.prev_reading!=null&&x.curr_reading!=null).length;
+    const same=got.length===recs.length&&Math.abs(dCh-fCh)<0.01&&Math.abs(dOld-fOld)<0.01&&Math.abs(dPd-fPd)<0.01;
+    msg("importMsg",`${same?"Waa sax:":"Ogow, tirooyinku isma mid ahan:"} faylka ${recs.length} macmiil, database ${got.length}. Lacagta bisha ${money(fCh)} / ${money(dCh)}. Hore u harsan ${money(fOld)} / ${money(dOld)}. La bixiyay ${money(fPd)} / ${money(dPd)}. Harsan ${money(fCh+fOld-fPd)}. Macaamiil leh labada akhris: ${withRead}.`,same?"ok":"error");
+    $("xFile").value="";
   }catch(e){msg("importMsg","Fayl khalad: "+e.message)}
 }
 
