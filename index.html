@@ -221,17 +221,30 @@ async function importXlsx(){
   try{
     const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
     const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null});
-    const num=v=>typeof v==="number"?v:null,recs=[];
-    for(let i=1;i<aoa.length;i++){
-      const r=aoa[i],name=String(r[1]??"").trim();
-      if(!name)continue;
-      recs.push({zone,name,phone:String(r[2]??"").trim(),meter_no:String(r[3]??"").trim(),
-        prev_reading:num(r[4]),curr_reading:num(r[9]),charge:parseMoney(r[10]),old_balance:parseMoney(r[11]),paid:parseMoney(r[13])});
+    const num=v=>{if(typeof v==="number")return v;if(v==null)return null;const t=String(v).replace(/[$,\s]/g,"");return t!==""&&!isNaN(+t)?+t:null};
+    let h0=aoa.findIndex((r,i)=>i<15&&(r||[]).some(c=>/MAGAC|NAME/i.test(String(c??""))));
+    if(h0<0)h0=0;
+    const hdr=(aoa[h0]||[]).map(c=>String(c??"").trim().toUpperCase());
+    const idx=p=>hdr.map((c,i)=>c.startsWith(p)?i:-1).filter(i=>i>=0);
+    const mk=idx("MK"),ic=idx("ISTCML"),rs=idx("RESTO"),bx=idx("BIXIN");
+    const nameI=hdr.findIndex(c=>/MAGAC|NAME/.test(c)),phoneI=hdr.findIndex(c=>c.startsWith("NUMBER")||c.includes("TEL"));
+    const gnI=hdr.findIndex(c=>c==="GN"||c.startsWith("GN"));
+    const N=nameI>=0?nameI:1,P=phoneI>=0?phoneI:2,G=gnI>=0?gnI:3;
+    const prevI=mk.length?mk[0]:4,currI=mk.length>1?mk[1]:(mk.length?-1:9);
+    const chI=ic.length?ic[ic.length-1]:10,oldI=rs.length?rs[rs.length-1]:11,paidI=bx.length?bx[bx.length-1]:13;
+    const recs=[];
+    for(let i=h0+1;i<aoa.length;i++){
+      const r=aoa[i]||[],name=String(r[N]??"").trim();
+      if(!name||/^\d+\s*macmiil/i.test(name)||/^(wadarta|total|jamac)/i.test(name))continue;
+      recs.push({zone,name,phone:String(r[P]??"").trim(),meter_no:String(r[G]??"").trim(),
+        prev_reading:num(r[prevI]),curr_reading:currI>=0?num(r[currI]):null,charge:parseMoney(r[chI]),old_balance:parseMoney(r[oldI]),paid:parseMoney(r[paidI])});
     }
     if(!recs.length) return msg("importMsg","Faylka macmiil kuma jiro.");
+    const both=recs.filter(x=>x.prev_reading!=null&&x.curr_reading!=null).length,e=recs.find(x=>x.prev_reading!=null&&x.curr_reading!=null)||recs[0];
+    msg("importMsg",`Fayl la akhriyay: ${recs.length} macmiil, ${both} leh labada akhris. Tusaale: ${e.name}: hore ${e.prev_reading??"-"}, hadda ${e.curr_reading??"-"}, lacag ${money(e.charge)}, hore u harsan ${money(e.old_balance)}, la bixiyay ${money(e.paid)}.`,"ok");
     const sum=(a,k)=>a.reduce((t,r)=>t+(+r[k]||0),0);
     const fCh=sum(recs,"charge"),fOld=sum(recs,"old_balance"),fPd=sum(recs,"paid");
-    if(!confirm(`${recs.length} macmiil ayaa la soo gelinayaa. Macaamiisha ${zone} ee hore (iyo kuwa deegaan la'aanta ah) waa la beddelayaa. Ma hubtaa?`))return;
+    if(!confirm(`${recs.length} macmiil (${both} leh labada akhris; tusaale ${e.name}: hore ${e.prev_reading??"-"}, hadda ${e.curr_reading??"-"}, lacag ${money(e.charge)}) ayaa la soo gelinayaa. Macaamiisha ${zone} ee hore (iyo kuwa deegaan la'aanta ah) waa la beddelayaa. Ma hubtaa?`))return;
     msg("importMsg","Waa la soo gelinayaa...","ok");
     const cond=`zone.eq.${zone},zone.is.null`;
     const {count:before}=await db.from("customers").select("id",{count:"exact",head:true}).or(cond);
